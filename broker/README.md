@@ -22,7 +22,7 @@ The extension lets Home Assistant authorize a selected Smart Plug Pro before sen
        settings: /path/to/private/settings.json
    ```
 
-5. In Home Assistant's Bluetooth setup form, leave the address blank for automatic enrollment. The broker opens a ten-minute admission window for the ID read over Bluetooth, and verifies the pairing token before allowing normal traffic. Enter a reserved address if you prefer to authorize a specific address ahead of time. Home Assistant confirms enrollment once the plug returns power and relay state. Keep the assigned IP stable for future reconnects, for example with a DHCP reservation.
+5. In Home Assistant's Bluetooth setup form, enter the plug's Wi-Fi details. The broker opens a ten-minute admission window for the ID read over Bluetooth and verifies the pairing token before allowing normal traffic. Home Assistant confirms enrollment once the plug returns power and relay state. Keep the assigned IP stable for future reconnects, for example with a DHCP reservation.
 
 For an existing deployment, copy the existing plug IDs and addresses into `devices.json` before starting the extension. Keep that file with the broker's persistent data.
 

@@ -4,7 +4,6 @@ import asyncio
 import re
 from datetime import datetime
 from importlib import import_module
-from ipaddress import IPv4Address
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -164,20 +163,13 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             broker = user_input["broker"].strip()
-            ip = user_input.get("plug_ip", "").strip()
-            try:
-                ip = str(IPv4Address(ip)) if ip else ""
-            except ValueError:
-                errors["plug_ip"] = "invalid_plug_ip"
             if not self._pairing.BROKER_PATTERN.fullmatch(broker):
                 errors["broker"] = "invalid_broker"
             if not errors and not await self._async_mqtt_available():
                 errors["base"] = "mqtt_unavailable"
-            if not errors and ip and not await self._async_enroll("reserve", ip):
-                errors["base"] = "enrollment_failed"
             token = self._pairing.new_pairing_token()
             enrollment_token = None
-            if not errors and not ip:
+            if not errors:
                 try:
                     accepted = await async_enroll(
                         self.hass, "prepare", self._pairing_id, token=token, timeout=3
@@ -212,7 +204,6 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "provisioning_failed"
                 else:
                     self._pairing_name = _default_pairing_name(serial_number)
-                    self._pairing_ip = ip
                     self._pairing_enrollment_token = enrollment_token
                     return await self.async_step_verify_pairing()
 
@@ -221,7 +212,6 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         schema = {
             probatio.Required("broker", default=mqtt_broker): TextSelector(),
-            probatio.Optional("plug_ip"): TextSelector(),
             probatio.Required("ssid"): TextSelector(),
             probatio.Optional(probatio.Secret("wifi_password")): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
@@ -257,21 +247,15 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Wait for Wi-Fi association and confirm the plug's first reply."""
-        ip = self._pairing_ip
-        if (
-            ip
-            and user_input is not None
-            and not await self._async_enroll("reserve", ip)
-        ):
-            error = "enrollment_failed"
-        else:
-            error = await self._async_check_mqtt(self._pairing_id, attempts=8)
-            token = self._pairing_enrollment_token
-            if (
-                error is None
-                and (ip or token)
-                and not await self._async_enroll("confirm", ip, token=token)
-            ):
+        error = await self._async_check_mqtt(self._pairing_id, attempts=8)
+        if error is None and (token := self._pairing_enrollment_token):
+            try:
+                confirmed = await async_enroll(
+                    self.hass, "confirm", self._pairing_id, token=token
+                )
+            except HomeAssistantError:
+                confirmed = False
+            if not confirmed:
                 error = "enrollment_failed"
         if error is None:
             if self.source == config_entries.SOURCE_RECONFIGURE:
@@ -282,16 +266,6 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors={"base": error},
             description_placeholders={"device_id": self._pairing_id},
         )
-
-    async def _async_enroll(
-        self, operation: str, ip: str, *, token: str | None = None
-    ) -> bool:
-        try:
-            return await async_enroll(
-                self.hass, operation, self._pairing_id, ip, token=token
-            )
-        except HomeAssistantError:
-            return False
 
     async def async_step_pairing_name(
         self, user_input: dict[str, Any] | None = None

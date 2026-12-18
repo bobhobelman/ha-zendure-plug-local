@@ -25,10 +25,9 @@
       },
       "pairing_network": {
         "title": "Configure Wi-Fi and local MQTT",
-        "description": "Device ID: {device_id}. The Zendure Local MQTT broker learns the plug’s address automatically. Enter a reserved IPv4 address only if you prefer to set it manually. On another broker, configure plug access before pairing. Submitting replaces the plug’s Wi-Fi and broker settings and may remove it from cloud control.",
+        "description": "Device ID: {device_id}. Use the prefilled broker address or enter a hostname the plug can resolve on its Wi-Fi network. The Zendure Local MQTT broker learns the plug’s IP address during pairing. Submitting replaces the plug’s Wi-Fi and broker settings and may remove it from cloud control.",
         "data": {
           "broker": "Broker IP address or hostname",
-          "plug_ip": "Plug’s reserved IPv4 address (optional)",
           "ssid": "Wi-Fi network name",
           "wifi_password": "Wi-Fi password"
         }
@@ -51,8 +50,7 @@
       "mqtt_unavailable": "Connect Home Assistant’s MQTT integration to the plug’s broker first.",
       "bluetooth_disappeared": "Home Assistant could not read this plug’s identity. Put it back into Wi-Fi setup mode near a connectable Bluetooth adapter or proxy and try again.",
       "invalid_broker": "Enter a broker hostname or IPv4 address without a port, protocol or path.",
-      "invalid_plug_ip": "Enter the IPv4 address reserved for the plug.",
-      "enrollment_failed": "The broker could not enroll the plug. Check the broker’s enrollment settings and any manually entered address.",
+      "enrollment_failed": "The broker could not enroll the plug. Check the broker’s enrollment settings and try again.",
       "wrong_plug": "This Bluetooth device belongs to a different plug. Put the plug you are reconfiguring into Wi-Fi setup mode and select it.",
       "provisioning_failed": "The plug did not complete Bluetooth setup. Check that the selected plug is still in Wi-Fi setup mode and within range.",
       "registration_failed": "Home Assistant could not complete the plug’s MQTT registration. Check that your broker forwards the registration topics, put the plug into Wi-Fi setup mode, and try again."

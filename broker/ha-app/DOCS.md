@@ -5,7 +5,7 @@
 1. Install and start this app. On the first start, it creates its certificate, MQTT credentials, and broker configuration. It uses the Home Assistant host's LAN IPv4 address by default.
 2. Open **Settings → Devices & services** and configure the discovered **MQTT** integration. Home Assistant fills in the connection details. If MQTT already uses another broker, Home Assistant keeps that connection. Moving an existing MQTT installation requires planning for devices that also use it.
 3. Install **Zendure Smart Plug Local** and choose **Configure a plug over Bluetooth** in its setup. A connectable Bluetooth adapter or proxy is required.
-4. Choose the plug, confirm the prefilled broker address, and enter the name and password of its 2.4 GHz Wi-Fi network. Leave the plug IP field empty to let the broker learn it during pairing.
+4. Choose the plug and enter the name and password of its 2.4 GHz Wi-Fi network. Keep the prefilled broker address or enter a hostname the plug can resolve. The broker learns the plug's IP address during pairing.
 
 The plugs use TLS on TCP port 8883, so that port needs to be free on the Home Assistant host and reachable from the plugs' network. Home Assistant Core connects to the app's authenticated MQTT 5 listener on loopback. Keep the host and plug IPv4 addresses stable, for example with DHCP reservations.
 
