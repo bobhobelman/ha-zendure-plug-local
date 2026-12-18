@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime
 from importlib import import_module
+from ipaddress import IPv4Address
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -21,7 +22,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import DEVICE_ID_PATTERN, DOMAIN, MEASUREMENT_FIELDS, POWER, RELAY
-from .mqtt_client import PlugClient
+from .mqtt_client import PlugClient, async_enroll
 
 DEFAULT_NAME = "Zendure Smart Plug Pro"
 
@@ -128,11 +129,18 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             broker = user_input["broker"].strip()
+            ip = user_input.get("plug_ip", "").strip()
+            try:
+                ip = str(IPv4Address(ip)) if ip else ""
+            except ValueError:
+                errors["plug_ip"] = "invalid_plug_ip"
             if not self._pairing.BROKER_PATTERN.fullmatch(broker):
                 errors["broker"] = "invalid_broker"
-            elif not await self._async_mqtt_available():
+            if not errors and not await self._async_mqtt_available():
                 errors["base"] = "mqtt_unavailable"
-            else:
+            if not errors and ip and not await self._async_enroll("reserve", ip):
+                errors["base"] = "enrollment_failed"
+            if not errors:
                 offset = datetime.now(
                     ZoneInfo(str(self.hass.config.time_zone))
                 ).strftime("%z")
@@ -151,6 +159,7 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "provisioning_failed"
                 else:
                     self._pairing_name = user_input[CONF_NAME]
+                    self._pairing_ip = ip
                     return await self.async_step_verify_pairing()
 
         return self.async_show_form(
@@ -159,6 +168,7 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 {
                     probatio.Required(CONF_NAME, default=DEFAULT_NAME): TextSelector(),
                     probatio.Required("broker"): TextSelector(),
+                    probatio.Optional("plug_ip"): TextSelector(),
                     probatio.Required("ssid"): TextSelector(),
                     probatio.Optional(probatio.Secret("wifi_password")): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD)
@@ -173,7 +183,17 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Wait for Wi-Fi association and confirm the plug's first reply."""
-        error = await self._async_check_mqtt(self._pairing_id, attempts=8)
+        ip = self._pairing_ip
+        if (
+            ip
+            and user_input is not None
+            and not await self._async_enroll("reserve", ip)
+        ):
+            error = "enrollment_failed"
+        else:
+            error = await self._async_check_mqtt(self._pairing_id, attempts=8)
+            if error is None and ip and not await self._async_enroll("confirm", ip):
+                error = "enrollment_failed"
         if error is None:
             return self._create_plug(self._pairing_id, self._pairing_name)
         return self.async_show_form(
@@ -181,6 +201,12 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors={"base": error},
             description_placeholders={"device_id": self._pairing_id},
         )
+
+    async def _async_enroll(self, operation: str, ip: str) -> bool:
+        try:
+            return await async_enroll(self.hass, operation, self._pairing_id, ip)
+        except HomeAssistantError:
+            return False
 
     async def _async_mqtt_available(self) -> bool:
         return await mqtt.async_wait_for_mqtt_client(self.hass) and mqtt.is_connected(

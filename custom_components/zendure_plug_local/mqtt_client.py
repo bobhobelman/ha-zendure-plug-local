@@ -5,6 +5,7 @@ import json
 import math
 import time
 from collections.abc import Callable
+from uuid import uuid4
 
 from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
@@ -13,6 +14,74 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import PRODUCT_KEY, RELAY
 
 type PlugValues = dict[str, int | float]
+
+_ENROLLMENT_TOPIC = "zendure-local/enrollment"
+
+
+async def _async_subscribe(hass, topic, handler) -> Callable[[], None]:
+    subscribed = asyncio.Event()
+    unsubscribe = await mqtt.async_subscribe(hass, topic, handler, qos=0)
+    remove_listener = mqtt.async_on_subscribe_done(hass, topic, 0, subscribed.set)
+    try:
+        async with asyncio.timeout(12):
+            await subscribed.wait()
+    except TimeoutError as error:
+        unsubscribe()
+        raise HomeAssistantError(
+            "The MQTT broker did not acknowledge the subscription"
+        ) from error
+    except asyncio.CancelledError:
+        unsubscribe()
+        raise
+    finally:
+        remove_listener()
+    return unsubscribe
+
+
+async def async_enroll(
+    hass: HomeAssistant, operation: str, device_id: str, ip: str
+) -> bool:
+    """Reserve or confirm a device on a broker that supports local enrollment."""
+    request_id = uuid4().hex
+    response = asyncio.get_running_loop().create_future()
+
+    @callback
+    def receive(message: mqtt.ReceiveMessage) -> None:
+        if response.done() or message.retain:
+            return
+        try:
+            body = json.loads(message.payload)
+        except (ValueError, TypeError):
+            return
+        if isinstance(body, dict) and isinstance(body.get("ok"), bool):
+            response.set_result(body["ok"])
+
+    unsubscribe = await _async_subscribe(
+        hass, f"{_ENROLLMENT_TOPIC}/reply/{request_id}", receive
+    )
+    try:
+        async with asyncio.timeout(5):
+            await mqtt.async_publish(
+                hass,
+                f"{_ENROLLMENT_TOPIC}/request",
+                json.dumps(
+                    {
+                        "operation": operation,
+                        "request_id": request_id,
+                        "device_id": device_id,
+                        "ip": ip,
+                    }
+                ),
+                qos=0,
+                retain=False,
+            )
+            return await response
+    except TimeoutError as error:
+        raise HomeAssistantError(
+            "The broker did not answer the enrollment request"
+        ) from error
+    finally:
+        unsubscribe()
 
 
 class PlugClient:
@@ -30,26 +99,9 @@ class PlugClient:
 
     async def async_subscribe(self) -> None:
         """Listen for read replies after the broker accepts the subscription."""
-        subscribed = asyncio.Event()
-        self._unsubscribe = await mqtt.async_subscribe(
-            self.hass, self._reply_topic, self._async_reply, qos=0
+        self._unsubscribe = await _async_subscribe(
+            self.hass, self._reply_topic, self._async_reply
         )
-        remove_status_listener = mqtt.async_on_subscribe_done(
-            self.hass, self._reply_topic, 0, subscribed.set
-        )
-        try:
-            async with asyncio.timeout(12):
-                await subscribed.wait()
-        except TimeoutError as error:
-            self.async_close()
-            raise HomeAssistantError(
-                "The MQTT broker did not acknowledge the plug subscription"
-            ) from error
-        except asyncio.CancelledError:
-            self.async_close()
-            raise
-        finally:
-            remove_status_listener()
 
     @callback
     def async_close(self) -> None:

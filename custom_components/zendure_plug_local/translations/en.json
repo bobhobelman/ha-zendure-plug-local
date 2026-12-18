@@ -25,10 +25,11 @@
       },
       "pairing_network": {
         "title": "Configure Wi-Fi and local MQTT",
-        "description": "Device ID: {device_id}. Prepare your broker to accept this plug over TLS on port 8883, and connect Home Assistant to the same broker. Submitting replaces this plug’s Wi-Fi and broker settings and may remove it from cloud control. The Wi-Fi password is used only during setup.",
+        "description": "Device ID: {device_id}. Enter the plug’s reserved IPv4 address to enroll it on a broker that supports Zendure enrollment. For any other broker, leave that field empty and configure plug access on the broker first. Home Assistant and the plug must use the same broker. Submitting replaces this plug’s Wi-Fi and broker settings and may remove it from cloud control. The Wi-Fi password is used only during setup.",
         "data": {
           "name": "Name",
           "broker": "Broker IP address or hostname",
+          "plug_ip": "Plug’s reserved IPv4 address (managed broker only)",
           "ssid": "Wi-Fi network name",
           "wifi_password": "Wi-Fi password"
         }
@@ -45,6 +46,8 @@
       "mqtt_unavailable": "Connect Home Assistant’s MQTT integration to the plug’s broker first.",
       "bluetooth_disappeared": "Home Assistant could not read this plug’s identity. Put it back into Wi-Fi setup mode near a connectable Bluetooth adapter or proxy and try again.",
       "invalid_broker": "Enter a broker hostname or IPv4 address without a port, protocol or path.",
+      "invalid_plug_ip": "Enter the IPv4 address reserved for the plug.",
+      "enrollment_failed": "The broker did not accept the requested plug address. Check the DHCP reservation and enrollment settings.",
       "provisioning_failed": "The plug did not complete Bluetooth setup. Check that the selected plug is still in Wi-Fi setup mode and within range."
     },
     "abort": {
