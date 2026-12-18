@@ -45,7 +45,7 @@ Select **Add a plug already on MQTT** and enter its exact, case-sensitive **MQTT
 - An **Outlet** switch for explicit on/off commands. It is enabled by default. The integration reads back the relay after a command before updating its state.
 - An **Identify** button under **Diagnostic** that pulses the indicator twice, then restores its prior setting. The outlet relay keeps its current state.
 
-The plug is polled every 30 seconds in small batches. Home Assistant marks the plug unavailable when it stops answering measurement requests.
+Home Assistant polls each plug in small batches every 30 seconds by default. To change the interval, go to **Settings → Devices & services → Zendure Smart Plug Local**, open the plug's options, and choose a polling interval from 10 to 300 seconds. Saving reloads that plug's integration entry. If a measurement request times out, Home Assistant retries it once before marking the plug unavailable.
 
 Open the plug's device page to find the controls under **Configuration**. Home Assistant reads each setting back from the plug before showing the change. The existing diagnostic sensors remain available for dashboards and automations.
 

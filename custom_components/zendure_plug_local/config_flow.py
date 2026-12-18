@@ -11,9 +11,13 @@ import probatio
 from bleak.exc import BleakError
 from homeassistant import config_entries
 from homeassistant.components import mqtt
-from homeassistant.const import CONF_DEVICE_ID, CONF_NAME
+from homeassistant.const import CONF_DEVICE_ID, CONF_NAME, UnitOfTime
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     TextSelector,
@@ -22,10 +26,14 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_POLL_INTERVAL,
     CONFIG_ENTRY_MINOR_VERSION,
+    DEFAULT_POLL_INTERVAL,
     DEVICE_ID_PATTERN,
     DOMAIN,
+    MAX_POLL_INTERVAL,
     MEASUREMENT_FIELDS,
+    MIN_POLL_INTERVAL,
     POWER,
     RELAY,
 )
@@ -51,6 +59,14 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     MINOR_VERSION = CONFIG_ENTRY_MINOR_VERSION
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> config_entries.OptionsFlow:
+        """Create the options flow for an existing plug."""
+        return PlugOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -320,4 +336,42 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.ConfigFlowResult:
         return self.async_create_entry(
             title=name.strip() or DEFAULT_NAME, data={CONF_DEVICE_ID: device_id}
+        )
+
+
+class PlugOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Configure how often Home Assistant reads one plug."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Edit the polling interval and apply it by reloading this entry."""
+        options = self.config_entry.options
+        interval = options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            value = float(user_input[CONF_POLL_INTERVAL])
+            if value.is_integer() and MIN_POLL_INTERVAL <= value <= MAX_POLL_INTERVAL:
+                return self.async_create_entry(
+                    data={**options, CONF_POLL_INTERVAL: int(value)}
+                )
+            errors[CONF_POLL_INTERVAL] = "invalid_poll_interval"
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_POLL_INTERVAL, default=interval
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_POLL_INTERVAL,
+                            max=MAX_POLL_INTERVAL,
+                            mode=NumberSelectorMode.BOX,
+                            unit_of_measurement=UnitOfTime.SECONDS,
+                        ),
+                    ),
+                }
+            ),
+            errors=errors,
         )

@@ -7,6 +7,10 @@ DOMAIN: Final = "zendure_plug_local"
 CONFIG_ENTRY_MINOR_VERSION: Final = 2
 PRODUCT_KEY: Final = "1dmCR8"
 DEVICE_ID_PATTERN: Final = re.compile(r"[A-Za-z0-9_-]{1,64}")
+CONF_POLL_INTERVAL: Final = "poll_interval"
+DEFAULT_POLL_INTERVAL: Final = 30
+MIN_POLL_INTERVAL: Final = 10
+MAX_POLL_INTERVAL: Final = 300
 
 POWER: Final = "power"
 RELAY: Final = "isSwitch"

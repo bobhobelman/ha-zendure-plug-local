@@ -10,6 +10,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
+    CONF_POLL_INTERVAL,
+    DEFAULT_POLL_INTERVAL,
     DOMAIN,
     INDICATOR,
     MEASUREMENT_FIELDS,
@@ -38,7 +40,9 @@ class PlugCoordinator(DataUpdateCoordinator[PlugValues]):
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=timedelta(seconds=30),
+            update_interval=timedelta(
+                seconds=entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+            ),
         )
         self.client = client
         self._operation_lock = asyncio.Lock()
@@ -46,7 +50,10 @@ class PlugCoordinator(DataUpdateCoordinator[PlugValues]):
     async def _async_update_data(self) -> PlugValues:
         async with self._operation_lock:
             try:
-                values = await self.client.async_read(MEASUREMENT_FIELDS)
+                try:
+                    values = await self.client.async_read(MEASUREMENT_FIELDS)
+                except TimeoutError:
+                    values = await self.client.async_read(MEASUREMENT_FIELDS)
                 for group in SETTING_GROUPS:
                     try:
                         values.update(await self.client.async_read(group))

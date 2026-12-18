@@ -61,6 +61,19 @@
       "bluetooth_unavailable": "Set up a connectable Bluetooth adapter or proxy in Home Assistant first."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure plug polling",
+        "data": {
+          "poll_interval": "Polling interval"
+        }
+      }
+    },
+    "error": {
+      "invalid_poll_interval": "Enter a whole number between 10 and 300 seconds."
+    }
+  },
   "entity": {
     "binary_sensor": {
       "charging_protection": {
