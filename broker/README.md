@@ -1,8 +1,8 @@
 # Optional aMQTT enrollment extension
 
-The extension lets Home Assistant authorize a selected Smart Plug Pro before sending its Wi-Fi settings. Use it with a dedicated aMQTT 0.12.2 broker and a DHCP reservation for each plug. A plug is matched by its MQTT client ID and reserved IPv4 address. The broker limits each plug to its own Zendure topics. Place the listener on a trusted LAN or IoT network.
+The extension lets Home Assistant authorize a selected Smart Plug Pro before sending its Wi-Fi settings. Use it with a dedicated aMQTT 0.12.2 broker on a trusted LAN or IoT network. The broker learns the plug's IPv4 address when it presents the current Bluetooth pairing token. It remembers that address and limits access to the plug's own topics.
 
-1. Put `zendure_auth.py` on the broker's Python import path. Create a private directory for the files below. Put the Home Assistant MQTT password in `ha-password` and a separate monitoring password in `password`. Use the `ha-zendure` MQTT username in Home Assistant and `zendure-test` for the optional local monitor.
+1. Put [`zendure_auth.py`](ha-app/zendure_auth.py) on the broker's Python import path. Create a private directory for the files below. Put the Home Assistant MQTT password in `ha-password` and a separate monitoring password in `password`. Use the `ha-zendure` MQTT username in Home Assistant and `zendure-test` for the optional local monitor.
 2. Create `settings.json` with the Home Assistant source IP, broker or monitoring workstation source IP, and plug subnet. Adjust the addresses below for your network.
 
    ```json
@@ -22,17 +22,20 @@ The extension lets Home Assistant authorize a selected Smart Plug Pro before sen
        settings: /path/to/private/settings.json
    ```
 
-5. In Home Assistant's Bluetooth setup form, enter the plug's reserved IPv4 address. The broker opens a ten-minute admission window for that address and the ID read over Bluetooth. Home Assistant confirms enrollment once the plug returns power and relay state. The broker then saves that address and ID for future reconnects.
+5. In Home Assistant's Bluetooth setup form, leave the address blank for automatic enrollment. The broker opens a ten-minute admission window for the ID read over Bluetooth, and verifies the pairing token before allowing normal traffic. Enter a reserved address if you prefer to authorize a specific address ahead of time. Home Assistant confirms enrollment once the plug returns power and relay state. Keep the assigned IP stable for future reconnects, for example with a DHCP reservation.
 
 For an existing deployment, copy the existing plug IDs and addresses into `devices.json` before starting the extension. Keep that file with the broker's persistent data.
 
-## Run the broker on Home Assistant OS
+## Install from a local checkout
 
-The local app in [ha-app](ha-app/) uses Mosquitto to give Home Assistant an MQTT 5 endpoint. The app forwards the Zendure telemetry and enrollment topics between Mosquitto and the plug listener. It starts at boot and uses the Home Assistant OS host's LAN address.
+1. Copy the full [ha-app](ha-app/) directory to the Home Assistant OS local apps folder as `zendure_mqtt`.
+2. Reload the app store, then install and start **Zendure Local MQTT** under **Local apps**.
+3. Accept the discovered **MQTT** integration under **Settings → Devices & services**. Continue with the [app documentation](ha-app/DOCS.md).
 
-1. In Home Assistant OS's local apps folder, create a folder named `zendure_mqtt`. Copy `config.yaml`, `Dockerfile`, and `run.sh` from `ha-app` and copy `zendure_auth.py` from this folder into it. Refresh the app store and install **Zendure Local MQTT**.
-2. Before starting the app, prepare its private `/data` folder. Add `settings.json`, `devices.json`, `ha-password`, and `password` as described above. Use the Home Assistant host's actual LAN IP in the settings and in both listener configurations. Copy the two example configuration files as `broker.yml` and `mosquitto.conf` and replace the example IP.
-3. Add `tls.crt`, `tls.key`, and `ca.pem` to the app data. Use a server certificate valid for the Home Assistant host's LAN IP and keep the CA signing key offline. Create `mosquitto-passwords` using `mosquitto_passwd` with username `ha-zendure` and the password from `ha-password`.
-4. Start the app. In the Home Assistant MQTT integration, configure MQTT version 5, port 8884, username `ha-zendure`, and certificate verification with the CA file. In the plug's Bluetooth setup form, use the Home Assistant host's LAN IP as the broker address. The plug connects to port 8883.
+A new installation generates its configuration and credentials at first start. If the app already has a manually prepared data directory, it uses those files. Back up the data directory when moving between app installations. The app adds missing registration routes at startup. A separately managed Mosquitto bridge needs the registration routes from the [example](ha-app/mosquitto.conf.example).
 
-Preserve the device allowlist, configuration, and certificate files when reinstalling the local app.
+## Use your own MQTT broker
+
+Configure Home Assistant's [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) to connect to the broker that the plugs use. The tested firmware connects over TLS on TCP 8883. Configure the listener with a certificate the plug accepts and authorize the device before pairing, or use the enrollment extension above.
+
+Permit Home Assistant to subscribe to `/1dmCR8/+/register` and `/1dmCR8/+/properties/read/reply` and publish to `iot/1dmCR8/+/register/replay` and `iot/1dmCR8/+/properties/read`. For the outlet and settings controls, also permit publishing to `iot/1dmCR8/+/properties/write`. You can replace `+` with individual device IDs when configuring broker permissions for a known set of plugs.

@@ -17,5 +17,7 @@ remote_clientid zendure-mqtt5-bridge
 topic iot/1dmCR8/+/properties/read out 0
 topic iot/1dmCR8/+/properties/write out 0
 topic /1dmCR8/+/properties/read/reply in 0
+topic /1dmCR8/+/register in 0
+topic iot/1dmCR8/+/register/replay out 0
 topic zendure-local/enrollment/request out 0
 topic zendure-local/enrollment/reply/+ in 0

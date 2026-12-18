@@ -1,0 +1,7 @@
+configuration:
+  lan_address:
+    name: Broker LAN address
+    description: Optional before the first start. Leave blank to use the IPv4 address of the Home Assistant host's default network interface.
+  plug_network:
+    name: Plug network
+    description: Optional before the first start. Enter an IPv4 subnet in CIDR notation if the plugs are on a separate IoT network. Leave blank to use the host's LAN subnet.

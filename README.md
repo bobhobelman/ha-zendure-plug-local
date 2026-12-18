@@ -8,13 +8,13 @@ Requires Home Assistant 2026.11 or later. Copy `custom_components/zendure_plug_l
 
 The repository uses the Marketplace layout. Marketplace's **Add from link** feature requires a public GitHub repository. While this repository is private, use the manual install above and copy a fresh integration folder when updating. [Home Assistant Marketplace requirements](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
 
-## Prepare the broker
+## Install the broker app on Home Assistant OS
 
-Set up Home Assistant's [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) to connect to the broker that the plugs use. Each plug needs a broker listener it can reach and authenticate to. The tested firmware connected over **TLS on TCP 8883**. Configure the listener with a certificate the plug accepts and configure broker admission for the plug. Home Assistant can use its own MQTT credentials and another listener on that same broker.
+1. Add this repository in **Settings → Apps → Install app → Repositories**, then install and start **Zendure Local MQTT**. When the repository is accessible to Supervisor, you can also use [Add the app repository to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbobhobelman%2Fha-zendure-plug-local). For a private checkout, [install the app locally](broker/README.md#install-from-a-local-checkout).
+2. In **Settings → Devices & services**, accept the discovered **MQTT** integration. The app generates the TLS certificate, MQTT credentials, and broker configuration at first start. If you already use MQTT with another broker, Home Assistant keeps that connection.
+3. Install **Zendure Smart Plug Local** and follow the pairing steps below. The Bluetooth setup form gets the plug-facing LAN address from the broker app.
 
-The [local broker app](broker/README.md#run-the-broker-on-home-assistant-os) runs both listeners on Home Assistant OS. Plugs use TLS on port 8883. Home Assistant uses MQTT 5 over TLS on port 8884.
-
-Permit Home Assistant to subscribe to `/1dmCR8/+/properties/read/reply` and publish to `iot/1dmCR8/+/properties/read`. If enabling the optional outlet switch, also permit publishing to `iot/1dmCR8/+/properties/write`. You can replace `+` with individual device IDs when configuring broker permissions for a known set of plugs.
+See the [app documentation](broker/ha-app/DOCS.md) for network requirements and existing installations. If you run a separate broker, use the [standalone broker instructions](broker/README.md).
 
 ## Add a plug
 
@@ -23,10 +23,13 @@ Permit Home Assistant to subscribe to `/1dmCR8/+/properties/read/reply` and publ
 1. Set up a [connectable Home Assistant Bluetooth adapter or proxy](https://www.home-assistant.io/integrations/bluetooth/).
 2. Disconnect the plug's load and put only that plug into Wi-Fi setup mode. On the tested model, hold its setup button for about three seconds until the indicator blinks.
 3. In **Add integration → Zendure Smart Plug Local**, select **Configure a plug over Bluetooth** and choose the plug. The flow recognizes the tested Smart Plug Pro family by its `ZenZC_` advertisement and displays the plug's MQTT identity before sending settings.
-4. Confirm the prefilled broker host or IPv4 address and enter the 2.4 GHz Wi-Fi network name and password. Change the broker address if the plug uses a different address to reach it. If your broker runs the [Zendure enrollment extension](broker/README.md), enter the plug's reserved IPv4 address to grant access from Home Assistant. For other brokers, configure plug access ahead of time and leave the reserved address field empty. This replaces the selected plug's Wi-Fi and broker settings and may remove it from Zendure cloud control.
-5. The flow waits for a successful MQTT read before creating the plug. If the broker read is delayed, **Verify the local MQTT connection** retries the read without resending the network settings.
+4. Confirm the prefilled broker address and enter your 2.4 GHz Wi-Fi network name and password. The [Zendure Local MQTT broker](broker/README.md) learns the plug's IPv4 address during registration. You can also enter a reserved address manually. For other brokers, configure plug access before pairing. This replaces the selected plug's Wi-Fi and broker settings and may remove it from Zendure cloud control.
+5. Home Assistant answers the plug's MQTT registration request once and checks that the plug responds. If the broker read is delayed, **Verify the local MQTT connection** retries the read without resending the network settings.
+6. Confirm or edit the suggested plug name. The suggestion includes the last six digits of the serial number reported during registration.
 
-The Wi-Fi password is used during provisioning and is not included in the config entry. The broker and Bluetooth infrastructure are set up separately. A remote Bluetooth proxy needs active connections and must support the GATT write length required for the Wi-Fi settings.
+The Wi-Fi password is used during provisioning and is not included in the config entry. A remote Bluetooth proxy needs active connections and must support the GATT write length required for the Wi-Fi settings.
+
+The Zendure Local MQTT app sets up the registration routes between its listeners. If you use your own bridge, forward `/1dmCR8/+/register` toward Home Assistant and `iot/1dmCR8/+/register/replay` toward the plugs. The registration response belongs to the current pairing and is published with MQTT retain disabled.
 
 For a plug already in Home Assistant, choose **Reconfigure** on its integration entry to use the Bluetooth flow again. The flow verifies the existing plug's identity before sending settings and preserves its Home Assistant device and entities.
 
@@ -54,4 +57,4 @@ The tested plug probes the `1dmCR8` topic family. Request named properties using
 {"properties":["power","isSwitch","energyTotal"]}
 ```
 
-The reply carries the available values under `properties`. The plug generates its own reply message ID, so the integration serializes requests per device. A reply can omit some fields. The `getAll` request returned an acknowledgment without measurement values.
+The reply carries the available values under `properties`. The plug reports `power` in tenths of a watt and `energyTotal` in watt-hours. For example, a `power` value of `1370` is 137 W. Power settings such as `outputLimit` and `protectPower` use whole watts. The plug generates its own reply message ID, so the integration serializes requests per device. A reply can omit some fields. The `getAll` request returned an acknowledgment without measurement values.

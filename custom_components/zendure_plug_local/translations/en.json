@@ -25,11 +25,10 @@
       },
       "pairing_network": {
         "title": "Configure Wi-Fi and local MQTT",
-        "description": "Device ID: {device_id}. Enter the plug’s reserved IPv4 address to enroll it on a broker that supports Zendure enrollment. For any other broker, leave that field empty and configure plug access on the broker first. Home Assistant and the plug must use the same broker. Submitting replaces this plug’s Wi-Fi and broker settings and may remove it from cloud control. The Wi-Fi password is used only during setup.",
+        "description": "Device ID: {device_id}. The Zendure Local MQTT broker learns the plug’s address automatically. Enter a reserved IPv4 address only if you prefer to set it manually. On another broker, configure plug access before pairing. Submitting replaces the plug’s Wi-Fi and broker settings and may remove it from cloud control.",
         "data": {
-          "name": "Name",
           "broker": "Broker IP address or hostname",
-          "plug_ip": "Plug’s reserved IPv4 address (managed broker only)",
+          "plug_ip": "Plug’s reserved IPv4 address (optional)",
           "ssid": "Wi-Fi network name",
           "wifi_password": "Wi-Fi password"
         }
@@ -37,6 +36,12 @@
       "verify_pairing": {
         "title": "Verify the local MQTT connection",
         "description": "The network settings were sent to {device_id}. Check Wi-Fi and broker access, then submit to try the read again. This step does not resend the Wi-Fi settings."
+      },
+      "pairing_name": {
+        "title": "Name the connected plug",
+        "data": {
+          "name": "Name"
+        }
       }
     },
     "error": {
@@ -47,9 +52,10 @@
       "bluetooth_disappeared": "Home Assistant could not read this plug’s identity. Put it back into Wi-Fi setup mode near a connectable Bluetooth adapter or proxy and try again.",
       "invalid_broker": "Enter a broker hostname or IPv4 address without a port, protocol or path.",
       "invalid_plug_ip": "Enter the IPv4 address reserved for the plug.",
-      "enrollment_failed": "The broker did not accept the requested plug address. Check the DHCP reservation and enrollment settings.",
+      "enrollment_failed": "The broker could not enroll the plug. Check the broker’s enrollment settings and any manually entered address.",
       "wrong_plug": "This Bluetooth device belongs to a different plug. Put the plug you are reconfiguring into Wi-Fi setup mode and select it.",
-      "provisioning_failed": "The plug did not complete Bluetooth setup. Check that the selected plug is still in Wi-Fi setup mode and within range."
+      "provisioning_failed": "The plug did not complete Bluetooth setup. Check that the selected plug is still in Wi-Fi setup mode and within range.",
+      "registration_failed": "Home Assistant could not complete the plug’s MQTT registration. Check that your broker forwards the registration topics, put the plug into Wi-Fi setup mode, and try again."
     },
     "abort": {
       "already_configured": "This plug is already configured.",

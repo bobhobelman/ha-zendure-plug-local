@@ -4,7 +4,10 @@ import asyncio
 import json
 import math
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from ipaddress import IPv4Address
 from uuid import uuid4
 
 from homeassistant.components import mqtt
@@ -16,6 +19,18 @@ from .const import PRODUCT_KEY
 type PlugValues = dict[str, int | float]
 
 _ENROLLMENT_TOPIC = "zendure-local/enrollment"
+
+
+class RegistrationError(HomeAssistantError):
+    """The broker did not complete the plug's registration exchange."""
+
+
+@dataclass(frozen=True)
+class PlugRegistration:
+    """Fields from the plug's matching registration request."""
+
+    message_id: int
+    serial_number: str | None
 
 
 async def _async_subscribe(hass, topic, handler) -> Callable[[], None]:
@@ -38,10 +53,111 @@ async def _async_subscribe(hass, topic, handler) -> Callable[[], None]:
     return unsubscribe
 
 
+@asynccontextmanager
+async def async_registration_response(
+    hass: HomeAssistant, device_id: str, token: str
+) -> AsyncIterator[asyncio.Future[PlugRegistration]]:
+    """Listen before Bluetooth setup and acknowledge this pairing only once."""
+    registration: asyncio.Future[PlugRegistration] = (
+        asyncio.get_running_loop().create_future()
+    )
+
+    @callback
+    def receive(message: mqtt.ReceiveMessage) -> None:
+        if registration.done() or message.retain:
+            return
+        try:
+            payload = json.loads(message.payload)
+        except (ValueError, TypeError):
+            return
+        if not isinstance(payload, dict) or payload.get("deviceId") != device_id:
+            return
+        params = payload.get("params")
+        message_id = payload.get("messageId")
+        if (
+            isinstance(params, dict)
+            and params.get("token") == token
+            and type(message_id) is int
+        ):
+            serial = params.get("deviceSn")
+            registration.set_result(
+                PlugRegistration(
+                    message_id, serial if isinstance(serial, str) else None
+                )
+            )
+
+    try:
+        unsubscribe = await _async_subscribe(
+            hass, f"/{PRODUCT_KEY}/{device_id}/register", receive
+        )
+    except HomeAssistantError as error:
+        raise RegistrationError(
+            "The broker did not subscribe to plug registration"
+        ) from error
+    try:
+        yield registration
+        try:
+            async with asyncio.timeout(40):
+                registered = await registration
+        except TimeoutError as error:
+            raise RegistrationError(
+                "The plug did not send its registration request"
+            ) from error
+        if not mqtt.is_connected(hass):
+            raise RegistrationError("MQTT disconnected during plug registration")
+        await mqtt.async_publish(
+            hass,
+            f"iot/{PRODUCT_KEY}/{device_id}/register/replay",
+            json.dumps(
+                {
+                    "messageId": registered.message_id,
+                    "timestamp": int(time.time()),
+                    "params": {"token": token, "result": 0},
+                }
+            ),
+            qos=0,
+            retain=False,
+        )
+    finally:
+        unsubscribe()
+
+
 async def async_enroll(
-    hass: HomeAssistant, operation: str, device_id: str, ip: str
+    hass: HomeAssistant,
+    operation: str,
+    device_id: str,
+    ip: str = "",
+    *,
+    token: str | None = None,
+    timeout: float = 5,
 ) -> bool:
     """Reserve or confirm a device on a broker that supports local enrollment."""
+    payload = {"operation": operation, "device_id": device_id, "ip": ip}
+    if token is not None:
+        payload["token"] = token
+    return (await _async_broker_request(hass, payload, timeout))["ok"]
+
+
+async def async_broker_address(hass: HomeAssistant) -> str:
+    """Get the plug-facing LAN address from the managed broker."""
+    try:
+        async with asyncio.timeout(2):
+            reply = await _async_broker_request(hass, {"operation": "info"}, 2)
+        if reply["ok"] and isinstance(reply.get("broker"), str):
+            address = IPv4Address(reply["broker"])
+            if not (
+                address.is_loopback or address.is_unspecified or address.is_multicast
+            ):
+                return str(address)
+    except (TimeoutError, HomeAssistantError, ValueError):
+        pass
+    return ""
+
+
+async def _async_broker_request(
+    hass: HomeAssistant, payload: dict[str, str], timeout: float
+) -> dict:
+    """Correlate a live reply from the broker with its management request."""
     request_id = uuid4().hex
     response = asyncio.get_running_loop().create_future()
 
@@ -54,24 +170,17 @@ async def async_enroll(
         except (ValueError, TypeError):
             return
         if isinstance(body, dict) and isinstance(body.get("ok"), bool):
-            response.set_result(body["ok"])
+            response.set_result(body)
 
     unsubscribe = await _async_subscribe(
         hass, f"{_ENROLLMENT_TOPIC}/reply/{request_id}", receive
     )
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(timeout):
             await mqtt.async_publish(
                 hass,
                 f"{_ENROLLMENT_TOPIC}/request",
-                json.dumps(
-                    {
-                        "operation": operation,
-                        "request_id": request_id,
-                        "device_id": device_id,
-                        "ip": ip,
-                    }
-                ),
+                json.dumps({**payload, "request_id": request_id}),
                 qos=0,
                 retain=False,
             )

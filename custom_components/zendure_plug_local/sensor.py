@@ -30,6 +30,7 @@ SENSORS = (
         translation_key="power",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
+        suggested_display_precision=1,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
@@ -99,6 +100,10 @@ class PlugSensor(PlugEntity, SensorEntity):
     def native_value(self) -> int | float | str | None:
         """Return the most recent value."""
         value = self.coordinator.data.get(self.entity_description.key)
+        if value is None:
+            return None
+        if self.entity_description.key == POWER:
+            return value / 10
         if self.entity_description.key == POWER_ON_BEHAVIOR:
-            return POWER_ON_STATES.get(value) if value is not None else None
+            return POWER_ON_STATES.get(value)
         return value

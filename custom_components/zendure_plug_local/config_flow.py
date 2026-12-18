@@ -1,6 +1,7 @@
 """Add an existing MQTT plug or configure a selected plug over Bluetooth."""
 
 import asyncio
+import re
 from datetime import datetime
 from importlib import import_module
 from ipaddress import IPv4Address
@@ -29,9 +30,21 @@ from .const import (
     POWER,
     RELAY,
 )
-from .mqtt_client import PlugClient, async_enroll
+from .mqtt_client import (
+    PlugClient,
+    RegistrationError,
+    async_broker_address,
+    async_enroll,
+)
 
 DEFAULT_NAME = "Zendure Smart Plug Pro"
+SERIAL_SUFFIX = re.compile(r"[0-9]{6}\Z")
+
+
+def _default_pairing_name(serial_number: str | None) -> str:
+    if serial_number and (suffix := SERIAL_SUFFIX.search(serial_number.strip())):
+        return f"{DEFAULT_NAME} {suffix.group()}"
+    return DEFAULT_NAME
 
 
 class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -162,13 +175,28 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "mqtt_unavailable"
             if not errors and ip and not await self._async_enroll("reserve", ip):
                 errors["base"] = "enrollment_failed"
+            token = self._pairing.new_pairing_token()
+            enrollment_token = None
+            if not errors and not ip:
+                try:
+                    accepted = await async_enroll(
+                        self.hass, "prepare", self._pairing_id, token=token, timeout=3
+                    )
+                except HomeAssistantError:
+                    # Standalone brokers can authorize the plug themselves.
+                    pass
+                else:
+                    if accepted:
+                        enrollment_token = token
+                    else:
+                        errors["base"] = "enrollment_failed"
             if not errors:
                 offset = datetime.now(
                     ZoneInfo(str(self.hass.config.time_zone))
                 ).strftime("%z")
                 time_zone = f"GMT{offset[:3]}:{offset[3:]}"
                 try:
-                    await self._pairing.async_provision(
+                    serial_number = await self._pairing.async_provision(
                         self.hass,
                         self._pairing_address,
                         self._pairing_id,
@@ -176,23 +204,20 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         user_input.get("wifi_password", ""),
                         broker,
                         time_zone,
+                        token,
                     )
+                except RegistrationError:
+                    errors["base"] = "registration_failed"
                 except (BleakError, HomeAssistantError, OSError, TimeoutError):
                     errors["base"] = "provisioning_failed"
                 else:
-                    self._pairing_name = user_input.get(CONF_NAME, DEFAULT_NAME)
+                    self._pairing_name = _default_pairing_name(serial_number)
                     self._pairing_ip = ip
+                    self._pairing_enrollment_token = enrollment_token
                     return await self.async_step_verify_pairing()
 
-        mqtt_broker = next(
-            (
-                address
-                for entry in self.hass.config_entries.async_entries(mqtt.DOMAIN)
-                if isinstance(address := entry.data.get("broker"), str)
-                and "." in address
-                and self._pairing.BROKER_PATTERN.fullmatch(address)
-            ),
-            "",
+        mqtt_broker = (
+            broker if user_input is not None else await self._async_default_broker()
         )
         schema = {
             probatio.Required("broker", default=mqtt_broker): TextSelector(),
@@ -202,14 +227,31 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
             ),
         }
-        if self.source != config_entries.SOURCE_RECONFIGURE:
-            schema[probatio.Required(CONF_NAME, default=DEFAULT_NAME)] = TextSelector()
         return self.async_show_form(
             step_id="pairing_network",
             data_schema=probatio.Schema(schema),
             errors=errors,
             description_placeholders={"device_id": self._pairing_id},
         )
+
+    async def _async_default_broker(self) -> str:
+        """Find an address that the plug can reach."""
+        for entry in self.hass.config_entries.async_entries(mqtt.DOMAIN):
+            address = entry.data.get("broker")
+            if not isinstance(address, str):
+                continue
+            if address in ("127.0.0.1", "localhost"):
+                if (
+                    entry.state is config_entries.ConfigEntryState.LOADED
+                    and await self._async_mqtt_available()
+                ):
+                    return await async_broker_address(self.hass)
+                return ""
+            if address.startswith("127.") or address == "0.0.0.0":
+                continue
+            if "." in address and self._pairing.BROKER_PATTERN.fullmatch(address):
+                return address
+        return ""
 
     async def async_step_verify_pairing(
         self, user_input: dict[str, Any] | None = None
@@ -224,23 +266,50 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             error = "enrollment_failed"
         else:
             error = await self._async_check_mqtt(self._pairing_id, attempts=8)
-            if error is None and ip and not await self._async_enroll("confirm", ip):
+            token = self._pairing_enrollment_token
+            if (
+                error is None
+                and (ip or token)
+                and not await self._async_enroll("confirm", ip, token=token)
+            ):
                 error = "enrollment_failed"
         if error is None:
             if self.source == config_entries.SOURCE_RECONFIGURE:
                 return self.async_update_reload_and_abort(self._get_reconfigure_entry())
-            return self._create_plug(self._pairing_id, self._pairing_name)
+            return await self.async_step_pairing_name()
         return self.async_show_form(
             step_id="verify_pairing",
             errors={"base": error},
             description_placeholders={"device_id": self._pairing_id},
         )
 
-    async def _async_enroll(self, operation: str, ip: str) -> bool:
+    async def _async_enroll(
+        self, operation: str, ip: str, *, token: str | None = None
+    ) -> bool:
         try:
-            return await async_enroll(self.hass, operation, self._pairing_id, ip)
+            return await async_enroll(
+                self.hass, operation, self._pairing_id, ip, token=token
+            )
         except HomeAssistantError:
             return False
+
+    async def async_step_pairing_name(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Show the serial-based name before creating the plug."""
+        if user_input is not None:
+            name = user_input[CONF_NAME].strip() or self._pairing_name
+            return self._create_plug(self._pairing_id, name)
+        return self.async_show_form(
+            step_id="pairing_name",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_NAME, default=self._pairing_name
+                    ): TextSelector()
+                }
+            ),
+        )
 
     async def _async_mqtt_available(self) -> bool:
         return await mqtt.async_wait_for_mqtt_client(self.hass) and mqtt.is_connected(

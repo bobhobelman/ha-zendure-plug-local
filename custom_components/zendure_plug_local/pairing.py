@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DEVICE_ID_PATTERN
+from .mqtt_client import async_registration_response
 
 COMMAND = "0000c304-0000-1000-8000-00805f9b34fb"
 NOTIFY = "0000c305-0000-1000-8000-00805f9b34fb"
@@ -106,6 +107,13 @@ async def async_pairing_session(
         await client.disconnect()
 
 
+def new_pairing_token() -> str:
+    """Create the token shared by Bluetooth provisioning and MQTT registration."""
+    return "".join(
+        secrets.choice(string.ascii_letters + string.digits) for _ in range(16)
+    )
+
+
 async def async_provision(
     hass: HomeAssistant,
     address: str,
@@ -114,24 +122,19 @@ async def async_provision(
     password: str,
     broker: str,
     time_zone: str,
-) -> None:
-    """Send Wi-Fi settings and a broker address over Bluetooth."""
-    async with async_pairing_session(hass, address) as session:
+    token: str | None = None,
+) -> str | None:
+    """Send the network settings and finish the plug's local registration."""
+    token = token or new_pairing_token()
+    async with (
+        async_registration_response(hass, device_id, token) as registration,
+        async_pairing_session(hass, address) as session,
+    ):
         if await session.async_identify() != device_id:
             raise PlugPairingError("The plug's identity changed")
 
-        await session.async_send(
-            {
-                "messageId": 101,
-                "method": "deviceInfo",
-                "slaveSN": "jump",
-                "timeZone": time_zone,
-            }
-        )
-        await asyncio.sleep(0.7)
-        token = "".join(
-            secrets.choice(string.ascii_letters + string.digits) for _ in range(16)
-        )
+        # A Smart Plug Pro pairing trace waited about 2.5 seconds after BLESPP_OK.
+        await asyncio.sleep(2.5)
         await session.async_send(
             {
                 "AM": 3,
@@ -150,5 +153,6 @@ async def async_provision(
             raise PlugPairingError("The plug rejected the network settings")
         if session.client.is_connected:
             await session.async_send({"messageId": 1003, "method": "station"})
-            # The Android app keeps Bluetooth open briefly after sending station.
-            await asyncio.sleep(1)
+            # The app keeps the Bluetooth session open for two seconds after station.
+            await asyncio.sleep(2)
+    return registration.result().serial_number
