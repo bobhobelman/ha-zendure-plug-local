@@ -1,0 +1,26 @@
+{
+  "domain": "zendure_plug_local",
+  "name": "Zendure Smart Plug Local",
+  "after_dependencies": [
+    "bluetooth"
+  ],
+  "categories": [
+    "plugs_switches"
+  ],
+  "codeowners": [
+    "@bobhobelman"
+  ],
+  "config_flow": true,
+  "connectivity": [
+    "mqtt",
+    "bluetooth"
+  ],
+  "dependencies": [
+    "mqtt"
+  ],
+  "documentation": "https://github.com/bobhobelman/ha-zendure-plug-local",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/bobhobelman/ha-zendure-plug-local/issues",
+  "version": "0.1.0"
+}

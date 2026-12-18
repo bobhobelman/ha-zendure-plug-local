@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Zendure Smart Plug Pro",
+        "menu_options": {
+          "mqtt_device": "Add a plug already on MQTT",
+          "pairing_device": "Configure a plug over Bluetooth"
+        }
+      },
+      "mqtt_device": {
+        "title": "Add a plug already on MQTT",
+        "description": "Set up Home Assistant’s MQTT integration on the same broker as the plug. Enter the case-sensitive MQTT device ID from the broker, which differs from the QR serial number.",
+        "data": {
+          "device_id": "MQTT device ID",
+          "name": "Name"
+        }
+      },
+      "pairing_device": {
+        "title": "Choose a nearby Smart Plug Pro",
+        "description": "Put only the intended plug into Wi-Fi setup mode and disconnect its load before proceeding. Home Assistant sees {device_count} matching connectable devices. Submit to scan again if the list is empty.",
+        "data": {
+          "address": "Bluetooth device"
+        }
+      },
+      "pairing_network": {
+        "title": "Configure Wi-Fi and local MQTT",
+        "description": "Device ID: {device_id}. Prepare your broker to accept this plug over TLS on port 8883, and connect Home Assistant to the same broker. Submitting replaces this plug’s Wi-Fi and broker settings and may remove it from cloud control. The Wi-Fi password is used only during setup.",
+        "data": {
+          "name": "Name",
+          "broker": "Broker IP address or hostname",
+          "ssid": "Wi-Fi network name",
+          "wifi_password": "Wi-Fi password"
+        }
+      },
+      "verify_pairing": {
+        "title": "Verify the local MQTT connection",
+        "description": "The network settings were sent to {device_id}. Check Wi-Fi and broker access, then submit to try the read again. This step does not resend the Wi-Fi settings."
+      }
+    },
+    "error": {
+      "cannot_connect": "The plug did not answer over MQTT. Check the exact device ID, broker permissions, and whether the plug is connected.",
+      "invalid_device_id": "Enter a device ID containing only letters, numbers, underscores, or hyphens.",
+      "invalid_response": "The plug’s reply did not contain both power and relay state.",
+      "mqtt_unavailable": "Connect Home Assistant’s MQTT integration to the plug’s broker first.",
+      "bluetooth_disappeared": "Home Assistant could not read this plug’s identity. Put it back into Wi-Fi setup mode near a connectable Bluetooth adapter or proxy and try again.",
+      "invalid_broker": "Enter a broker hostname or IPv4 address without a port, protocol or path.",
+      "provisioning_failed": "The plug did not complete Bluetooth setup. Check that the selected plug is still in Wi-Fi setup mode and within range."
+    },
+    "abort": {
+      "already_configured": "This plug is already configured.",
+      "bluetooth_unavailable": "Set up a connectable Bluetooth adapter or proxy in Home Assistant first."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "charging_protection": {
+        "name": "Charging protection"
+      },
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "delayed_shutoff": {
+        "name": "Delayed shutoff"
+      },
+      "indicator": {
+        "name": "Indicator light"
+      },
+      "relay": {
+        "name": "Relay state"
+      }
+    },
+    "sensor": {
+      "energy": {
+        "name": "Total energy"
+      },
+      "output_limit": {
+        "name": "Power limit"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "power_on_behavior": {
+        "name": "Power-on behavior",
+        "state": {
+          "off": "Off",
+          "on": "On",
+          "restore": "Restore previous state"
+        }
+      },
+      "protection_duration": {
+        "name": "Charging protection duration"
+      },
+      "protection_power": {
+        "name": "Charging protection power"
+      },
+      "shutoff_delay": {
+        "name": "Shutoff delay"
+      }
+    },
+    "switch": {
+      "outlet": {
+        "name": "Outlet"
+      }
+    }
+  },
+  "exceptions": {
+    "mqtt_unavailable": {
+      "message": "Connect Home Assistant’s MQTT integration to the plug’s broker first."
+    },
+    "relay_unconfirmed": {
+      "message": "The plug did not confirm the requested relay state."
+    }
+  }
+}
