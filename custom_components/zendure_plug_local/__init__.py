@@ -3,7 +3,7 @@
 from homeassistant.components import mqtt
 from homeassistant.const import CONF_DEVICE_ID, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 
 from .const import DOMAIN
 from .coordinator import PlugConfigEntry, PlugCoordinator
@@ -20,7 +20,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlugConfigEntry) -> bool
         )
 
     client = PlugClient(hass, entry.data[CONF_DEVICE_ID])
-    await client.async_subscribe()
+    try:
+        await client.async_subscribe()
+    except HomeAssistantError as error:
+        raise ConfigEntryNotReady(str(error)) from error
     entry.async_on_unload(client.async_close)
     coordinator = PlugCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()

@@ -29,10 +29,27 @@ class PlugClient:
         self._read_lock = asyncio.Lock()
 
     async def async_subscribe(self) -> None:
-        """Listen for this plug's read replies."""
+        """Listen for read replies after the broker accepts the subscription."""
+        subscribed = asyncio.Event()
         self._unsubscribe = await mqtt.async_subscribe(
             self.hass, self._reply_topic, self._async_reply, qos=0
         )
+        remove_status_listener = mqtt.async_on_subscribe_done(
+            self.hass, self._reply_topic, 0, subscribed.set
+        )
+        try:
+            async with asyncio.timeout(12):
+                await subscribed.wait()
+        except TimeoutError as error:
+            self.async_close()
+            raise HomeAssistantError(
+                "The MQTT broker did not acknowledge the plug subscription"
+            ) from error
+        except asyncio.CancelledError:
+            self.async_close()
+            raise
+        finally:
+            remove_status_listener()
 
     @callback
     def async_close(self) -> None:
@@ -78,7 +95,7 @@ class PlugClient:
             self._requested = fields
             self._response = asyncio.get_running_loop().create_future()
             try:
-                async with asyncio.timeout(2):
+                async with asyncio.timeout(4):
                     await mqtt.async_publish(
                         self.hass,
                         f"{self._command_prefix}/read",
