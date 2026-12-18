@@ -21,7 +21,14 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .const import DEVICE_ID_PATTERN, DOMAIN, MEASUREMENT_FIELDS, POWER, RELAY
+from .const import (
+    CONFIG_ENTRY_MINOR_VERSION,
+    DEVICE_ID_PATTERN,
+    DOMAIN,
+    MEASUREMENT_FIELDS,
+    POWER,
+    RELAY,
+)
 from .mqtt_client import PlugClient, async_enroll
 
 DEFAULT_NAME = "Zendure Smart Plug Pro"
@@ -31,6 +38,7 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Add one plug per config entry."""
 
     VERSION = 1
+    MINOR_VERSION = CONFIG_ENTRY_MINOR_VERSION
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

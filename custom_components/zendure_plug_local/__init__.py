@@ -4,8 +4,9 @@ from homeassistant.components import mqtt
 from homeassistant.const import CONF_DEVICE_ID, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN
+from .const import CONFIG_ENTRY_MINOR_VERSION, DOMAIN
 from .coordinator import PlugConfigEntry, PlugCoordinator
 from .mqtt_client import PlugClient
 
@@ -16,6 +17,26 @@ PLATFORMS = (
     Platform.SELECT,
     Platform.NUMBER,
 )
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: PlugConfigEntry) -> bool:
+    """Enable the Outlet if its disabled state came from the old default."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
+        registry = er.async_get(hass)
+        unique_id = f"{entry.data[CONF_DEVICE_ID].casefold()}_outlet"
+        entity_id = registry.async_get_entity_id(Platform.SWITCH, DOMAIN, unique_id)
+        if (
+            entity_id is not None
+            and (outlet := registry.async_get(entity_id)) is not None
+            and outlet.disabled_by == er.RegistryEntryDisabler.INTEGRATION
+        ):
+            registry.async_update_entity(entity_id, disabled_by=None)
+        hass.config_entries.async_update_entry(
+            entry, minor_version=CONFIG_ENTRY_MINOR_VERSION
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PlugConfigEntry) -> bool:

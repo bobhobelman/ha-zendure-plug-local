@@ -36,10 +36,9 @@ async def async_setup_entry(
 
 
 class PlugSwitch(PlugEntity, SwitchEntity):
-    """Control the relay when the user has enabled this entity."""
+    """Display and control the outlet relay."""
 
     _attr_device_class = SwitchDeviceClass.OUTLET
-    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "outlet"
 
     def __init__(self, entry: PlugConfigEntry) -> None:

@@ -4,6 +4,7 @@ import re
 from typing import Final
 
 DOMAIN: Final = "zendure_plug_local"
+CONFIG_ENTRY_MINOR_VERSION: Final = 2
 PRODUCT_KEY: Final = "1dmCR8"
 DEVICE_ID_PATTERN: Final = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
