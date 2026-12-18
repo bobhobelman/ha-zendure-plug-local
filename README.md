@@ -2,11 +2,15 @@
 
 Read a Zendure Smart Plug Pro over local MQTT in Home Assistant. The integration uses Home Assistant's MQTT connection and supports one config entry per plug. It polls power, total energy, relay state, power limit, child lock, indicator light, power-on behavior, and the delayed-shutoff and charging-protection settings.
 
-## Install from a private repository
+## Install the integration
 
-Requires Home Assistant 2026.11 or later. Copy `custom_components/zendure_plug_local` into the `custom_components` folder of your Home Assistant configuration. Restart Home Assistant, then open **Settings → Devices & services → Add integration → Zendure Smart Plug Local**.
+Requires Home Assistant 2026.11 or later.
 
-The repository uses the Marketplace layout. Marketplace's **Add from link** feature requires a public GitHub repository. While this repository is private, use the manual install above and copy a fresh integration folder when updating. [Home Assistant Marketplace requirements](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
+1. In Home Assistant, go to **Settings → Marketplace → Add from link**.
+2. Enter `bobhobelman/ha-zendure-plug-local` and select **Add**. Connect GitHub if prompted. [Home Assistant Marketplace instructions](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
+3. Open **Zendure Smart Plug Local**, select **Install**, and follow the setup prompts.
+
+For manual installation, download the [latest release](https://github.com/bobhobelman/ha-zendure-plug-local/releases/latest) and copy `custom_components/zendure_plug_local` into your Home Assistant configuration's `custom_components` directory. Restart Home Assistant and add the integration under **Settings → Devices & services**.
 
 ## Install the broker app on Home Assistant OS
 
