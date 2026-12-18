@@ -73,6 +73,12 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Move an already configured plug to updated Wi-Fi or broker settings."""
+        return await self.async_step_pairing_device()
+
     async def async_step_pairing_device(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
@@ -97,11 +103,19 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except (BleakError, HomeAssistantError, OSError, TimeoutError):
                     errors["base"] = "bluetooth_disappeared"
                 else:
-                    await self.async_set_unique_id(device_id.casefold())
-                    self._abort_if_unique_id_configured()
-                    self._pairing_address = address
-                    self._pairing_id = device_id
-                    return await self.async_step_pairing_network()
+                    if self.source == config_entries.SOURCE_RECONFIGURE:
+                        if (
+                            device_id
+                            != self._get_reconfigure_entry().data[CONF_DEVICE_ID]
+                        ):
+                            errors["base"] = "wrong_plug"
+                    else:
+                        await self.async_set_unique_id(device_id.casefold())
+                        self._abort_if_unique_id_configured()
+                    if not errors:
+                        self._pairing_address = address
+                        self._pairing_id = device_id
+                        return await self.async_step_pairing_network()
 
         schema = {}
         if candidates:
@@ -158,23 +172,33 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except (BleakError, HomeAssistantError, OSError, TimeoutError):
                     errors["base"] = "provisioning_failed"
                 else:
-                    self._pairing_name = user_input[CONF_NAME]
+                    self._pairing_name = user_input.get(CONF_NAME, DEFAULT_NAME)
                     self._pairing_ip = ip
                     return await self.async_step_verify_pairing()
 
+        mqtt_broker = next(
+            (
+                address
+                for entry in self.hass.config_entries.async_entries(mqtt.DOMAIN)
+                if isinstance(address := entry.data.get("broker"), str)
+                and "." in address
+                and self._pairing.BROKER_PATTERN.fullmatch(address)
+            ),
+            "",
+        )
+        schema = {
+            probatio.Required("broker", default=mqtt_broker): TextSelector(),
+            probatio.Optional("plug_ip"): TextSelector(),
+            probatio.Required("ssid"): TextSelector(),
+            probatio.Optional(probatio.Secret("wifi_password")): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+        if self.source != config_entries.SOURCE_RECONFIGURE:
+            schema[probatio.Required(CONF_NAME, default=DEFAULT_NAME)] = TextSelector()
         return self.async_show_form(
             step_id="pairing_network",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_NAME, default=DEFAULT_NAME): TextSelector(),
-                    probatio.Required("broker"): TextSelector(),
-                    probatio.Optional("plug_ip"): TextSelector(),
-                    probatio.Required("ssid"): TextSelector(),
-                    probatio.Optional(probatio.Secret("wifi_password")): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
-                }
-            ),
+            data_schema=probatio.Schema(schema),
             errors=errors,
             description_placeholders={"device_id": self._pairing_id},
         )
@@ -195,6 +219,8 @@ class ZendurePlugConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error is None and ip and not await self._async_enroll("confirm", ip):
                 error = "enrollment_failed"
         if error is None:
+            if self.source == config_entries.SOURCE_RECONFIGURE:
+                return self.async_update_reload_and_abort(self._get_reconfigure_entry())
             return self._create_plug(self._pairing_id, self._pairing_name)
         return self.async_show_form(
             step_id="verify_pairing",

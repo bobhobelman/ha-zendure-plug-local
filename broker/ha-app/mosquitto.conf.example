@@ -1,0 +1,21 @@
+listener 8884 192.168.10.2
+certfile /run/zendure-mosquitto/tls.crt
+keyfile /run/zendure-mosquitto/tls.key
+allow_anonymous false
+password_file /run/zendure-mosquitto/mosquitto-passwords
+persistence false
+
+connection zendure-plugs
+address 192.168.10.2:8883
+bridge_protocol_version mqttv311
+bridge_cafile /run/zendure-mosquitto/ca.pem
+cleansession true
+try_private false
+notifications false
+remote_username ha-zendure
+remote_clientid zendure-mqtt5-bridge
+topic iot/1dmCR8/+/properties/read out 0
+topic iot/1dmCR8/+/properties/write out 0
+topic /1dmCR8/+/properties/read/reply in 0
+topic zendure-local/enrollment/request out 0
+topic zendure-local/enrollment/reply/+ in 0

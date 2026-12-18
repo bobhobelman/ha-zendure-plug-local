@@ -1,0 +1,10 @@
+listeners:
+  default:
+    type: tcp
+    bind: 192.168.10.2:8883
+    ssl: true
+    certfile: /data/tls.crt
+    keyfile: /data/tls.key
+plugins:
+  zendure_auth.ZendureAuth:
+    settings: /data/settings.json

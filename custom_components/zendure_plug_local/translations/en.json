@@ -48,10 +48,12 @@
       "invalid_broker": "Enter a broker hostname or IPv4 address without a port, protocol or path.",
       "invalid_plug_ip": "Enter the IPv4 address reserved for the plug.",
       "enrollment_failed": "The broker did not accept the requested plug address. Check the DHCP reservation and enrollment settings.",
+      "wrong_plug": "This Bluetooth device belongs to a different plug. Put the plug you are reconfiguring into Wi-Fi setup mode and select it.",
       "provisioning_failed": "The plug did not complete Bluetooth setup. Check that the selected plug is still in Wi-Fi setup mode and within range."
     },
     "abort": {
       "already_configured": "This plug is already configured.",
+      "reconfigure_successful": "The plug reconnected with its updated network settings.",
       "bluetooth_unavailable": "Set up a connectable Bluetooth adapter or proxy in Home Assistant first."
     }
   },

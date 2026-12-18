@@ -12,6 +12,8 @@ The repository uses the Marketplace layout. Marketplace's **Add from link** feat
 
 Set up Home Assistant's [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) to connect to the broker that the plugs use. Each plug needs a broker listener it can reach and authenticate to. The tested firmware connected over **TLS on TCP 8883**. Configure the listener with a certificate the plug accepts and configure broker admission for the plug. Home Assistant can use its own MQTT credentials and another listener on that same broker.
 
+The [local broker app](broker/README.md#run-the-broker-on-home-assistant-os) runs both listeners on Home Assistant OS. Plugs use TLS on port 8883. Home Assistant uses MQTT 5 over TLS on port 8884.
+
 Permit Home Assistant to subscribe to `/1dmCR8/+/properties/read/reply` and publish to `iot/1dmCR8/+/properties/read`. If enabling the optional outlet switch, also permit publishing to `iot/1dmCR8/+/properties/write`. You can replace `+` with individual device IDs when configuring broker permissions for a known set of plugs.
 
 ## Add a plug
@@ -21,10 +23,12 @@ Permit Home Assistant to subscribe to `/1dmCR8/+/properties/read/reply` and publ
 1. Set up a [connectable Home Assistant Bluetooth adapter or proxy](https://www.home-assistant.io/integrations/bluetooth/).
 2. Disconnect the plug's load and put only that plug into Wi-Fi setup mode. On the tested model, hold its setup button for about three seconds until the indicator blinks.
 3. In **Add integration → Zendure Smart Plug Local**, select **Configure a plug over Bluetooth** and choose the plug. The flow recognizes the tested Smart Plug Pro family by its `ZenZC_` advertisement and displays the plug's MQTT identity before sending settings.
-4. Enter the broker host or IPv4 address, 2.4 GHz Wi-Fi network name, and its password. If your broker runs the [Zendure enrollment extension](broker/README.md), enter the plug's reserved IPv4 address to grant access from Home Assistant. For other brokers, configure plug access ahead of time and leave the reserved address field empty. This replaces the selected plug's Wi-Fi and broker settings and may remove it from Zendure cloud control.
+4. Confirm the prefilled broker host or IPv4 address and enter the 2.4 GHz Wi-Fi network name and password. Change the broker address if the plug uses a different address to reach it. If your broker runs the [Zendure enrollment extension](broker/README.md), enter the plug's reserved IPv4 address to grant access from Home Assistant. For other brokers, configure plug access ahead of time and leave the reserved address field empty. This replaces the selected plug's Wi-Fi and broker settings and may remove it from Zendure cloud control.
 5. The flow waits for a successful MQTT read before creating the plug. If the broker read is delayed, **Verify the local MQTT connection** retries the read without resending the network settings.
 
 The Wi-Fi password is used during provisioning and is not included in the config entry. The broker and Bluetooth infrastructure are set up separately. A remote Bluetooth proxy needs active connections and must support the GATT write length required for the Wi-Fi settings.
+
+For a plug already in Home Assistant, choose **Reconfigure** on its integration entry to use the Bluetooth flow again. The flow verifies the existing plug's identity before sending settings and preserves its Home Assistant device and entities.
 
 ### Add a plug already on MQTT
 

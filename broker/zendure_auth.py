@@ -89,7 +89,7 @@ class ZendureAuth(BaseAuthPlugin, BaseTopicPlugin):
                 return False
             if action == Action.PUBLISH:
                 return topic == REQUEST
-            return (
+            return (action == Action.SUBSCRIBE and topic == REPLY + "+") or (
                 topic.startswith(REPLY)
                 and REQUEST_ID.fullmatch(topic[len(REPLY) :]) is not None
             )
