@@ -150,3 +150,5 @@ async def async_provision(
             raise PlugPairingError("The plug rejected the network settings")
         if session.client.is_connected:
             await session.async_send({"messageId": 1003, "method": "station"})
+            # The Android app keeps Bluetooth open briefly after sending station.
+            await asyncio.sleep(1)
