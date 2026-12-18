@@ -143,6 +143,11 @@
       "shutoff_delay": {
         "name": "Shutoff delay"
       }
+    },
+    "button": {
+      "identify": {
+        "name": "Identify"
+      }
     }
   },
   "exceptions": {
@@ -157,6 +162,9 @@
     },
     "setting_unconfirmed": {
       "message": "The plug did not confirm the requested setting."
+    },
+    "indicator_restore_failed": {
+      "message": "The plug did not confirm that its original indicator setting was restored."
     },
     "configure_protection_first": {
       "message": "Set the duration and any required power threshold before enabling this feature."

@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import (
     DOMAIN,
+    INDICATOR,
     MEASUREMENT_FIELDS,
     POWER,
     PROTECTION_ENABLED,
@@ -91,23 +92,53 @@ class PlugCoordinator(DataUpdateCoordinator[PlugValues]):
                         translation_key="configure_protection_first",
                     )
 
-            await self.client.async_write(properties)
-            for _ in range(3):
-                await asyncio.sleep(0.35)
+            values = await self._async_write_confirmed(properties)
+            self.async_set_updated_data({**self.data, **values})
+
+    async def async_identify(self) -> None:
+        """Pulse the indicator twice and restore the plug's current setting."""
+        async with self._operation_lock:
+            try:
+                original = (await self.client.async_read((INDICATOR,))).get(INDICATOR)
+            except TimeoutError:
+                original = None
+            if original is None or original not in (0, 1):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="settings_unavailable"
+                )
+            previous = int(original)
+
+            try:
+                for value in (1 - previous, previous, 1 - previous):
+                    await self._async_write_confirmed({INDICATOR: value})
+                    await asyncio.sleep(0.65)
+            finally:
                 try:
-                    values = await self.client.async_read(group)
-                except TimeoutError:
-                    continue
-                if all(
-                    values.get(field) == expected
-                    for field, expected in properties.items()
-                ):
-                    self.async_set_updated_data({**self.data, **values})
-                    return
+                    values = await self._async_write_confirmed({INDICATOR: previous})
+                except HomeAssistantError as error:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="indicator_restore_failed",
+                    ) from error
+                self.async_set_updated_data({**self.data, **values})
+
+    async def _async_write_confirmed(self, properties: dict[str, int]) -> PlugValues:
+        await self.client.async_write(properties)
+        fields = tuple(properties)
+        for _ in range(3):
+            await asyncio.sleep(0.35)
+            try:
+                values = await self.client.async_read(fields)
+            except TimeoutError:
+                continue
+            if all(
+                values.get(field) == expected for field, expected in properties.items()
+            ):
+                return values
 
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="relay_unconfirmed"
-            if key == RELAY
+            if RELAY in properties
             else "setting_unconfirmed",
         )

@@ -40,6 +40,7 @@ Select **Add a plug already on MQTT** and enter its exact, case-sensitive **MQTT
 - Relay state, power limit, child lock, indicator light, and power-on behavior.
 - Configuration controls for the indicator light, child lock, power-on behavior, power limit, delayed shutoff and duration, and charging protection with its power threshold and duration.
 - An **Outlet** switch for explicit on/off commands. It is enabled by default. The integration reads back the relay after a command before updating its state.
+- An **Identify** button under **Diagnostic** that pulses the indicator twice, then restores its prior setting. The outlet relay keeps its current state.
 
 The plug is polled every 30 seconds in small batches. Home Assistant marks the plug unavailable when it stops answering measurement requests.
 
