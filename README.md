@@ -14,7 +14,7 @@ For manual installation, download the [latest release](https://github.com/bobhob
 
 ## Install the broker app on Home Assistant OS
 
-1. Add this repository in **Settings → Apps → Install app → Repositories**, then install and start **Zendure Local MQTT**. When the repository is accessible to Supervisor, you can also use [Add the app repository to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbobhobelman%2Fha-zendure-plug-local). For a private checkout, [install the app locally](broker/README.md#install-from-a-local-checkout).
+1. Use [Add the app repository to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbobhobelman%2Fha-zendure-plug-local) or add this repository in **Settings → Apps → Install app → Repositories**. Install and start **Zendure Local MQTT**.
 2. In **Settings → Devices & services**, accept the discovered **MQTT** integration. The app generates the TLS certificate, MQTT credentials, and broker configuration at first start. If you already use MQTT with another broker, Home Assistant keeps that connection.
 3. Install **Zendure Smart Plug Local** and follow the pairing steps below. The Bluetooth setup form gets the plug-facing LAN address from the broker app.
 
