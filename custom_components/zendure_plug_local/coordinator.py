@@ -9,7 +9,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, MEASUREMENT_FIELDS, POWER, RELAY, SETTING_GROUPS
+from .const import (
+    DOMAIN,
+    MEASUREMENT_FIELDS,
+    POWER,
+    PROTECTION_ENABLED,
+    RELAY,
+    SETTING_GROUPS,
+    SHUTOFF_DELAY_ENABLED,
+    WRITE_TOGETHER,
+)
 from .mqtt_client import PlugClient, PlugValues
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,19 +59,55 @@ class PlugCoordinator(DataUpdateCoordinator[PlugValues]):
         return values
 
     async def async_set_relay(self, enabled: bool) -> None:
-        """Confirm the requested relay state with a read before updating entities."""
+        """Set the outlet state explicitly."""
+        await self.async_set_property(RELAY, int(enabled))
+
+    async def async_set_property(self, key: str, value: int) -> None:
+        """Write one setting and verify all transmitted values with a read."""
+        group = next((fields for fields in WRITE_TOGETHER if key in fields), (key,))
         async with self._operation_lock:
-            await self.client.async_set_relay(enabled)
+            properties = {key: value}
+            other_fields = tuple(field for field in group if field != key)
+            if other_fields:
+                try:
+                    current = await self.client.async_read(other_fields)
+                except TimeoutError:
+                    current = {}
+                if any(type(current.get(field)) is not int for field in other_fields):
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="settings_unavailable",
+                    )
+                properties.update(
+                    {field: int(current[field]) for field in other_fields}
+                )
+                if (
+                    key in (SHUTOFF_DELAY_ENABLED, PROTECTION_ENABLED)
+                    and value == 1
+                    and any(properties[field] <= 0 for field in other_fields)
+                ):
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="configure_protection_first",
+                    )
+
+            await self.client.async_write(properties)
             for _ in range(3):
                 await asyncio.sleep(0.35)
                 try:
-                    values = await self.client.async_read((RELAY,))
+                    values = await self.client.async_read(group)
                 except TimeoutError:
                     continue
-                if values.get(RELAY) == int(enabled):
+                if all(
+                    values.get(field) == expected
+                    for field, expected in properties.items()
+                ):
                     self.async_set_updated_data({**self.data, **values})
                     return
 
         raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="relay_unconfirmed"
+            translation_domain=DOMAIN,
+            translation_key="relay_unconfirmed"
+            if key == RELAY
+            else "setting_unconfirmed",
         )

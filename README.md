@@ -38,10 +38,12 @@ Select **Add a plug already on MQTT** and enter its exact, case-sensitive **MQTT
 
 - Power in watts and cumulative energy in watt-hours.
 - Relay state, power limit, child lock, indicator light, and power-on behavior.
-- Delayed shutoff and charging-protection settings as read-only entities.
+- Configuration controls for the indicator light, child lock, power-on behavior, power limit, delayed shutoff and duration, and charging protection with its power threshold and duration.
 - An optional **Outlet** switch, disabled by default. Enable it from the plug's entity list to use explicit on/off commands. The integration reads back the relay after a command before updating its state.
 
 The plug is polled every 30 seconds in small batches. Home Assistant marks the plug unavailable when it stops answering measurement requests.
+
+Open the plug's device page to find the controls under **Configuration**. Home Assistant reads each setting back from the plug before showing the change. The existing diagnostic sensors remain available for dashboards and automations.
 
 ## MQTT protocol
 

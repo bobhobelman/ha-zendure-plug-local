@@ -11,7 +11,7 @@ from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import PRODUCT_KEY, RELAY
+from .const import PRODUCT_KEY
 
 type PlugValues = dict[str, int | float]
 
@@ -160,8 +160,8 @@ class PlugClient:
                 self._response = None
                 self._requested = ()
 
-    async def async_set_relay(self, enabled: bool) -> None:
-        """Send an on or off command without retaining it on the broker."""
+    async def async_write(self, properties: dict[str, int]) -> None:
+        """Send explicit property values without retaining them on the broker."""
         if not mqtt.is_connected(self.hass):
             raise HomeAssistantError("MQTT is disconnected")
 
@@ -170,7 +170,7 @@ class PlugClient:
             "timestamp": int(now),
             "messageId": int(now * 1000) % 2_147_483_647,
             "deviceId": self.device_id,
-            "properties": {RELAY: int(enabled)},
+            "properties": properties,
         }
         await mqtt.async_publish(
             self.hass,

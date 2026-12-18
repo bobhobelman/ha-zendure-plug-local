@@ -16,14 +16,13 @@ from .const import (
     OUTPUT_LIMIT,
     POWER,
     POWER_ON_BEHAVIOR,
+    POWER_ON_STATES,
     PROTECTION_DURATION,
     PROTECTION_POWER,
     SHUTOFF_DELAY,
 )
 from .coordinator import PlugConfigEntry
 from .entity import PlugEntity
-
-POWER_ON_STATES = {0: "off", 1: "on", 2: "restore"}
 
 SENSORS = (
     SensorEntityDescription(

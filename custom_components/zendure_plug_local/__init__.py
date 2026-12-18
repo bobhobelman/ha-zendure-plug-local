@@ -9,7 +9,13 @@ from .const import DOMAIN
 from .coordinator import PlugConfigEntry, PlugCoordinator
 from .mqtt_client import PlugClient
 
-PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH)
+PLATFORMS = (
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.SWITCH,
+    Platform.SELECT,
+    Platform.NUMBER,
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PlugConfigEntry) -> bool:

@@ -106,6 +106,42 @@
     "switch": {
       "outlet": {
         "name": "Outlet"
+      },
+      "indicator": {
+        "name": "Indicator light"
+      },
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "delayed_shutoff": {
+        "name": "Delayed shutoff"
+      },
+      "charging_protection": {
+        "name": "Charging protection"
+      }
+    },
+    "select": {
+      "power_on_behavior": {
+        "name": "Power-on behavior",
+        "state": {
+          "off": "Off",
+          "on": "On",
+          "restore": "Restore previous state"
+        }
+      },
+      "output_limit": {
+        "name": "Power limit"
+      },
+      "protection_power": {
+        "name": "Charging protection power"
+      },
+      "protection_duration": {
+        "name": "Charging protection duration"
+      }
+    },
+    "number": {
+      "shutoff_delay": {
+        "name": "Shutoff delay"
       }
     }
   },
@@ -115,6 +151,18 @@
     },
     "relay_unconfirmed": {
       "message": "The plug did not confirm the requested relay state."
+    },
+    "settings_unavailable": {
+      "message": "The plug did not report all settings needed for this change."
+    },
+    "setting_unconfirmed": {
+      "message": "The plug did not confirm the requested setting."
+    },
+    "configure_protection_first": {
+      "message": "Set the duration and any required power threshold before enabling this feature."
+    },
+    "invalid_delay": {
+      "message": "Enter a whole number of minutes from 1 to 1439."
     }
   }
 }
